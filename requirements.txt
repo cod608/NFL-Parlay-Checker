@@ -1,6 +1,8 @@
 gradio
-nflreadpy
-pandas
 numpy
-scipy
+pandas
+pyarrow
+requests
 matplotlib
+nflreadpy
+scipy
