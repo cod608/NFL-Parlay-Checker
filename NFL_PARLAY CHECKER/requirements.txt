@@ -1,0 +1,6 @@
+gradio
+nflreadpy
+pandas
+numpy
+scipy
+matplotlib
