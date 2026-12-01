@@ -1,5 +1,7 @@
 **UPDATES will follow, adding new things!!!) [I use ESPN Live Tracker for this].
 
+**NEW UPDATE** [https://nfl-parlay-checker.onrender.com] --> Link For The Software!
+
 🏈 NFL_PREDI — Live ESPN 2026–27 Player Prop & Matchup Simulator
 
 NFL_PREDI is a local web application built with Python and Gradio that pulls live 2026–27 NFL data from ESPN and nflreadpy to simulate player props, alt-line milestones, and anytime touchdown probabilities using 10,000-run Monte Carlo and Poisson models.
