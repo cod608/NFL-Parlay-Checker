@@ -1286,10 +1286,16 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
     hide_inj_chk.change(refresh_all_rosters, [week_selector, hide_inj_chk, td_sort_radio], all_roster_outputs)
     sync_btn.click(sync_live_espn_now, [week_selector, hide_inj_chk, td_sort_radio], all_roster_outputs)
 
-if __name__ == "__main__":
-    def open_app_window():
-        time.sleep(1.5)
-        subprocess.Popen(["cmd", "/c", "start", "msedge", "--app=http://127.0.0.1:7860"])
+import os
 
-    threading.Thread(target=open_app_window, daemon=True).start()
-    demo.launch(server_name="127.0.0.1", server_port=7860)
+if __name__ == "__main__":
+   
+    if os.name == "nt":
+        def open_app_window():
+            time.sleep(1.5)
+            subprocess.Popen(["cmd", "/c", "start", "msedge", "--app=http://127.0.0.1:10000"])
+
+        threading.Thread(target=open_app_window, daemon=True).start()
+
+        port = int(os.environ.get("PORT", 10000))
+    demo.launch(server_name="0.0.0.0", server_port=port)
