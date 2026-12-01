@@ -1,3 +1,4 @@
+import os
 import gradio as gr
 import numpy as np
 import pandas as pd
@@ -16,7 +17,7 @@ import time
 # ==========================================
 SEASON = 2026
 ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NFL_PREDI/3.3"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NFL_PREDI/3.4"}
 
 ESPN_TEAM_NORM = {
     "WSH": "WAS",
@@ -315,6 +316,7 @@ def fetch_espn_live_state():
 
     return current_week, pd.DataFrame(espn_rows), espn_injuries, espn_qbs, espn_rosters, week_schedules, week_game_lists
 
+
 def load_all_live_data():
     curr_wk, espn_df, espn_inj, espn_qbs, espn_rosters, wk_sched, wk_games = fetch_espn_live_state()
 
@@ -379,6 +381,7 @@ def load_all_live_data():
         "DEF_TEAMS": def_teams,
     }
 
+
 STATE = load_all_live_data()
 AVAILABLE_WEEKS = sorted(list(STATE["week_schedules"].keys()))
 DEFAULT_WEEK = STATE["current_week"]
@@ -401,10 +404,12 @@ def get_injury_status(player_name, week_num):
             return False, f"ESPN: {espn_stat}"
     return False, "Healthy"
 
+
 def get_current_team(player_name, fallback_team="FA"):
     if player_name in STATE["espn_rosters"]:
         return STATE["espn_rosters"][player_name]
     return fallback_team
+
 
 def get_players_by_pos(pos, week_num=DEFAULT_WEEK, hide_injured=True):
     df = STATE["weekly_df"]
@@ -433,10 +438,12 @@ def get_players_by_pos(pos, week_num=DEFAULT_WEEK, hide_injured=True):
         choices.append((f"{name} ({tm}){backup_tag}{inj_tag}", name))
     return choices
 
+
 def snap_to_half(val):
     if pd.isna(val) or val <= 0:
         return 0.5
     return round(float(val) * 2) / 2
+
 
 def parse_line(text_val, default_proj):
     if text_val is None or str(text_val).strip() == "":
@@ -446,11 +453,13 @@ def parse_line(text_val, default_proj):
     except ValueError:
         return snap_to_half(default_proj)
 
+
 def weighted_avg(series, last_n=5, recent_weight=0.60):
     s = series.dropna()
     if s.empty:
         return 0.0
     return (recent_weight * float(s.tail(last_n).mean())) + ((1 - recent_weight) * float(s.mean()))
+
 
 def simulate_stat(player_series, def_mult, team_fallback_avg=None, is_limited_qb=False, n_sims=10000):
     if is_limited_qb and team_fallback_avg is not None:
@@ -468,6 +477,7 @@ def simulate_stat(player_series, def_mult, team_fallback_avg=None, is_limited_qb
     sims = np.maximum(0, np.random.normal(loc=mean, scale=std, size=n_sims))
     return sims, ssn_display, base_weighted, mean
 
+
 def calc_anytime_td(player_df, team, opp_team):
     player_tds_pg = weighted_avg(player_df["total_tds"])
     team_tds_pg = STATE["TEAM_AVG_TDS"].get(team, 2.5)
@@ -478,6 +488,7 @@ def calc_anytime_td(player_df, team, opp_team):
     anytime_td_prob = (1 - poisson.pmf(0, mu=expected_tds)) * 100
     multi_td_prob = (1 - poisson.cdf(1, mu=expected_tds)) * 100
     return anytime_td_prob, multi_td_prob, expected_tds, td_share * 100
+
 
 def rate_milestone(pct):
     if pct >= 78.0:
@@ -491,6 +502,7 @@ def rate_milestone(pct):
     else:
         return "❄️ Longshot"
 
+
 def build_milestone_table(milestone_groups):
     rows = []
     for stat_label, sims, thresholds in milestone_groups:
@@ -502,6 +514,7 @@ def build_milestone_table(milestone_groups):
                 "Parlay / Leg Rating": rate_milestone(hit_pct)
             })
     return pd.DataFrame(rows).to_markdown(index=False)
+
 
 def build_game_td_matchup_table(team_a, team_b, week_num, highlight_player=None):
     week_num = int(week_num)
@@ -549,6 +562,7 @@ def build_game_td_matchup_table(team_a, team_b, week_num, highlight_player=None)
     g_df["Anytime TD %"] = g_df["Anytime TD %"].map(lambda x: f"**{x:.1f}%**")
     return g_df.to_markdown(index=False)
 
+
 def format_verdict(stat_name, proj, line, over_pct):
     under_pct = 100.0 - over_pct
     if over_pct >= 60.0:
@@ -561,6 +575,7 @@ def format_verdict(stat_name, proj, line, over_pct):
         return f"👍 **Lean Under {line} {stat_name}** ({under_pct:.1f}% | Proj: {proj:.1f})"
     else:
         return f"⚖️ **Coin Flip / Pass on {stat_name}** (Line {line} sits right on proj {proj:.1f})"
+
 
 def make_multi_plot(sim_dict, title):
     plt.close("all")
@@ -576,6 +591,7 @@ def make_multi_plot(sim_dict, title):
     plt.suptitle(title, fontsize=12, fontweight="bold")
     plt.tight_layout()
     return fig
+
 
 def get_matchup_info(player_name, pos, week_num, override_opp=None):
     df = STATE["weekly_df"]
@@ -599,6 +615,7 @@ def get_matchup_info(player_name, pos, week_num, override_opp=None):
         return p_df, team, override_opp, loc, False, is_limited_qb
     is_bye = opp not in STATE["DEF_MULTS"].index
     return p_df, team, opp, loc, is_bye, is_limited_qb
+
 
 def build_input_guide(player_name, pos, week_num, override_opp=None):
     if not player_name:
@@ -648,8 +665,9 @@ def build_input_guide(player_name, pos, week_num, override_opp=None):
         )
     return opp, guide
 
+
 # ==========================================
-# 4. ANYTIME TD + 2+ TD BOARD & PARLAY TICKET GENERATOR
+# 4. ANYTIME TD, QB-WR VENUE CORRELATION & 3-TIER PARLAY ENGINE
 # ==========================================
 def build_anytime_td_board(week_num, game_filter="All Games", hide_injured=True, sort_mode="Anytime TD % (1+)"):
     week_num = int(week_num)
@@ -719,12 +737,148 @@ def build_anytime_td_board(week_num, game_filter="All Games", hide_injured=True,
     header += f"*Sorted by **{sort_col}** using Poisson scoring distributions, player TD share, and opponent defense TDs allowed.*\n\n"
     return header + board_df.to_markdown(index=False)
 
+
+def _attach_home_away_flag(df):
+    """Infers whether each historical row was Home ('vs') or Away ('@') from week_schedules."""
+    df = df.copy()
+    is_home_list = []
+    for _, row in df.iterrows():
+        wk = int(row.get("week", 0))
+        tm = norm_team(row.get("team", ""))
+        sched = STATE["week_schedules"].get(wk, {})
+        _, loc = sched.get(tm, ("", "vs"))
+        is_home_list.append(loc == "vs")
+    df["is_home"] = is_home_list
+    return df
+
+
+def _get_receivers_dropdown_data(qb_name, week_num, hide_injured=True):
+    if not qb_name:
+        return [], None, "Home (Last 4 Home Games)"
+    _, team, opp, loc, is_bye, _ = get_matchup_info(qb_name, "QB", week_num)
+    venue_auto = "Home (Last 4 Home Games)" if loc == "vs" else "Away (Last 4 Away Games)"
+
+    df = STATE["weekly_df"]
+    sub = df[df["position"].isin(["WR", "TE"])]
+    rec_choices = []
+    for p_name, p_df in sub.groupby("player_display_name"):
+        curr_tm = get_current_team(p_name, p_df["team"].iloc[-1])
+        if curr_tm != team:
+            continue
+        is_out, _ = get_injury_status(p_name, week_num)
+        if hide_injured and is_out:
+            continue
+        pos = p_df["position"].iloc[-1]
+        avg_yds = p_df["receiving_yards"].mean()
+        rec_choices.append((avg_yds, f"{p_name} ({pos} — {avg_yds:.1f} ypg)", p_name))
+
+    rec_choices.sort(key=lambda x: x[0], reverse=True)
+    formatted = [(label, val) for _, label, val in rec_choices]
+    default_rec = formatted[0][1] if formatted else None
+    return formatted, default_rec, venue_auto
+
+
+def get_team_receivers_for_qb(qb_name, week_num, hide_injured=True):
+    formatted, default_rec, venue_auto = _get_receivers_dropdown_data(qb_name, week_num, hide_injured)
+    return gr.Dropdown(choices=formatted, value=default_rec), venue_auto
+
+
+def run_qb_wr_correlation(qb_name, wr_name, week_num, venue_mode, qb_pass_thresh):
+    if not qb_name or not wr_name:
+        return "Select both a QB and a WR/TE to analyze venue correlation."
+
+    week_num = int(week_num)
+    _, team, opp_team, loc, is_bye, _ = get_matchup_info(qb_name, "QB", week_num)
+    sched_venue = "Home" if loc == "vs" else "Away"
+    want_home = True if "Home" in str(venue_mode) else False
+    venue_label = "Home" if want_home else "Away"
+
+    df = _attach_home_away_flag(STATE["weekly_df"])
+    hist = df[df["week"] < week_num].copy()
+    if hist.empty:
+        hist = df.copy()
+
+    qb_games = hist[(hist["player_display_name"] == qb_name) & (hist["attempts"] > 0)][
+        ["week", "team", "opponent_team", "is_home", "passing_yards", "attempts", "completions"]
+    ]
+    wr_games = hist[hist["player_display_name"] == wr_name][
+        ["week", "receiving_yards", "receptions", "receiving_tds"]
+    ]
+
+    paired = pd.merge(qb_games, wr_games, on="week", how="inner").sort_values("week", ascending=False)
+    venue_df = paired[paired["is_home"] == want_home].head(4)
+
+    if venue_df.empty:
+        return f"### ⚠️ No {venue_label} games found where **{qb_name}** and **{wr_name}** played together prior to Week {week_num}."
+
+    high_qb = venue_df[venue_df["passing_yards"] >= float(qb_pass_thresh)]
+    corr_r = venue_df["passing_yards"].corr(venue_df["receiving_yards"])
+    corr_str = f"{corr_r:+.2f}" if pd.notna(corr_r) else "N/A"
+
+    def_mult = float(STATE["DEF_MULTS"].loc[opp_team]["receiving_yards"]) if opp_team in STATE["DEF_MULTS"].index else 1.0
+    def_tag = "Soft Pass Def (+EV)" if def_mult >= 1.08 else ("Tough Pass Def" if def_mult <= 0.92 else "Neutral Pass Def")
+
+    ladders = [10, 20, 30, 40, 50, 60, 75, 90, 100]
+    ladder_rows = []
+    for yds in ladders:
+        base_hits = int((venue_df["receiving_yards"] >= yds).sum())
+        base_pct = (base_hits / len(venue_df)) * 100.0
+
+        if len(high_qb) > 0:
+            cond_hits = int((high_qb["receiving_yards"] >= yds).sum())
+            cond_pct = (cond_hits / len(high_qb)) * 100.0
+            cond_disp = f"**{cond_pct:.0f}%** ({cond_hits}/{len(high_qb)})"
+        else:
+            cond_pct = 0.0
+            cond_disp = f"0 games ≥ {int(qb_pass_thresh)}"
+
+        if len(high_qb) > 0 and cond_pct >= 75.0 and yds >= 50:
+            signal = "🔥 Prime Correlated Stack (+EV)"
+        elif len(high_qb) > 0 and cond_pct >= 50.0 and yds >= 60:
+            signal = "🎯 Long Reach Ceiling Play"
+        elif base_pct >= 75.0:
+            signal = "🛡️ High-Floor Base Leg"
+        else:
+            signal = "—"
+
+        ladder_rows.append({
+            "WR Yardage Ladder": f"**{yds}+ Rec Yds**",
+            f"Last {len(venue_df)} {venue_label} Games": f"{base_pct:.0f}% ({base_hits}/{len(venue_df)})",
+            f"When {qb_name} ≥ {int(qb_pass_thresh)} Pass Yds": cond_disp,
+            "Edge / Signal": signal
+        })
+
+    log_rows = []
+    for _, r in venue_df.iterrows():
+        log_rows.append({
+            "Week": f"Wk {int(r['week'])}",
+            "Venue": f"{r['team']} {'vs' if r['is_home'] else '@'} {r['opponent_team']}",
+            f"{qb_name} Pass Yds": f"**{int(r['passing_yards'])}** ({int(r['completions'])}/{int(r['attempts'])})",
+            f"{wr_name} Rec Yds": f"**{int(r['receiving_yards'])}** ({int(r['receptions'])} rec, {int(r['receiving_tds'])} TD)",
+            "QB Threshold Hit?": "✅ YES" if r["passing_yards"] >= float(qb_pass_thresh) else "❌ No"
+        })
+
+    md = f"""
+### 🔗 {qb_name} + {wr_name} — {venue_label} Split Correlation ({team} {loc} {opp_team} | Week {week_num})
+* **Week {week_num} Scheduled Venue:** **{sched_venue}** (`{team} {loc} {opp_team}`) | **Opponent Matchup:** `{opp_team}` ({def_mult:.2f}x WR yds allowed — **{def_tag}**)
+* **Sample Size:** Last **{len(venue_df)} {venue_label} games** played together | **QB–WR Correlation ($r$):** `{corr_str}`
+* **High-Passing Sample:** **{qb_name}** cleared **{int(qb_pass_thresh)}+ Pass Yds** in **{len(high_qb)} of {len(venue_df)}** {venue_label.lower()} games
+
+#### 📊 Conditional Receiving Yardage Ladder (When {qb_name} Hits {int(qb_pass_thresh)}+ Pass Yds)
+{pd.DataFrame(ladder_rows).to_markdown(index=False)}
+
+#### 📋 Last {len(venue_df)} {venue_label} Games Boxscore Log
+{pd.DataFrame(log_rows).to_markdown(index=False)}
+"""
+    return md
+
+
 def _collect_slate_legs(week_num, hide_injured=True):
-    """Evaluates all active players on the week's slate to generate candidate Safe and Longshot legs."""
+    """Collects Smart Money, Mid-Tier Correlated/+EV, and Lotto (weak+strong def proven) legs."""
     week_num = int(week_num)
     opp_map = STATE["week_schedules"].get(week_num, {})
     if not opp_map:
-        return []
+        return [], []
 
     df = STATE["weekly_df"]
     sub = df[(df["position"].isin(["QB", "RB", "WR", "TE"])) & (df["week"] < week_num)].sort_values("week")
@@ -732,6 +886,9 @@ def _collect_slate_legs(week_num, hide_injured=True):
         sub = df[df["position"].isin(["QB", "RB", "WR", "TE"])].sort_values("week")
 
     candidates = []
+    team_qbs = {}
+    team_wrs = {}
+
     for player_name, p_df in sub.groupby("player_display_name"):
         if len(p_df) < 2:
             continue
@@ -756,26 +913,44 @@ def _collect_slate_legs(week_num, hide_injured=True):
         starts_on_curr_tm = len(p_df[p_df["team"] == team])
         is_limited_qb = (pos == "QB" and starts_on_curr_tm < 2)
 
+        # Check performance against BOTH weak (mult >= 1.05) and strong (mult <= 0.95) defenses
+        opp_mult_col = "passing_yards" if pos == "QB" else ("rushing_yards" if pos == "RB" else "receiving_yards")
+        stat_col = opp_mult_col
+        weak_games, strong_games = 0, 0
+        for _, g_row in p_df.iterrows():
+            past_opp = norm_team(g_row.get("opponent_team", ""))
+            if past_opp in STATE["DEF_MULTS"].index:
+                m_val = float(STATE["DEF_MULTS"].loc[past_opp][opp_mult_col])
+                val = float(g_row[stat_col])
+                if m_val >= 1.05 and val >= (235 if pos == "QB" else 55):
+                    weak_games += 1
+                if m_val <= 0.95 and val >= (225 if pos == "QB" else 50):
+                    strong_games += 1
+        proven_all_def = (weak_games >= 1 and strong_games >= 1)
+
         stat_checks = []
         if pos == "QB":
-            s_py, _, _, proj_py = simulate_stat(p_df["passing_yards"], mults["passing_yards"], tm_base["passing_yards"], is_limited_qb, n_sims=2500)
-            s_cmp, _, _, proj_cmp = simulate_stat(p_df["completions"], mults["completions"], tm_base["completions"], is_limited_qb, n_sims=2500)
-            stat_checks.append(("Pass Yds", s_py, proj_py, MILESTONES["QB_PY"]))
-            stat_checks.append(("Completions", s_cmp, proj_cmp, MILESTONES["QB_CMP"]))
+            s_py, ssn_py, _, proj_py = simulate_stat(p_df["passing_yards"], mults["passing_yards"], tm_base["passing_yards"], is_limited_qb, n_sims=2500)
+            s_cmp, ssn_cmp, _, proj_cmp = simulate_stat(p_df["completions"], mults["completions"], tm_base["completions"], is_limited_qb, n_sims=2500)
+            stat_checks.append(("Pass Yds", s_py, ssn_py, proj_py, MILESTONES["QB_PY"], float(mults["passing_yards"])))
+            stat_checks.append(("Completions", s_cmp, ssn_cmp, proj_cmp, MILESTONES["QB_CMP"], float(mults["completions"])))
+            team_qbs[team] = {"player": player_name, "game": game_key, "team": team, "proj_py": proj_py, "s_py": s_py, "mult": float(mults["passing_yards"])}
         elif pos == "RB":
-            s_ry, _, _, proj_ry = simulate_stat(p_df["rushing_yards"], mults["rushing_yards"], n_sims=2500)
-            s_car, _, _, proj_car = simulate_stat(p_df["carries"], mults["carries"], n_sims=2500)
-            stat_checks.append(("Rush Yds", s_ry, proj_ry, MILESTONES["RB_RY"]))
-            stat_checks.append(("Rush Att", s_car, proj_car, MILESTONES["RB_CAR"]))
+            s_ry, ssn_ry, _, proj_ry = simulate_stat(p_df["rushing_yards"], mults["rushing_yards"], n_sims=2500)
+            s_car, ssn_car, _, proj_car = simulate_stat(p_df["carries"], mults["carries"], n_sims=2500)
+            stat_checks.append(("Rush Yds", s_ry, ssn_ry, proj_ry, MILESTONES["RB_RY"], float(mults["rushing_yards"])))
+            stat_checks.append(("Rush Att", s_car, ssn_car, proj_car, MILESTONES["RB_CAR"], float(mults["carries"])))
         else:
-            s_recy, _, _, proj_recy = simulate_stat(p_df["receiving_yards"], mults["receiving_yards"], n_sims=2500)
-            s_rec, _, _, proj_rec = simulate_stat(p_df["receptions"], mults["receptions"], n_sims=2500)
-            stat_checks.append(("Rec Yds", s_recy, proj_recy, MILESTONES["REC_YDS"]))
-            stat_checks.append(("Receptions", s_rec, proj_rec, MILESTONES["REC_CNT"]))
+            s_recy, ssn_recy, _, proj_recy = simulate_stat(p_df["receiving_yards"], mults["receiving_yards"], n_sims=2500)
+            s_rec, ssn_rec, _, proj_rec = simulate_stat(p_df["receptions"], mults["receptions"], n_sims=2500)
+            stat_checks.append(("Rec Yds", s_recy, ssn_recy, proj_recy, MILESTONES["REC_YDS"], float(mults["receiving_yards"])))
+            stat_checks.append(("Receptions", s_rec, ssn_rec, proj_rec, MILESTONES["REC_CNT"], float(mults["receptions"])))
+            team_wrs.setdefault(team, []).append({"player": player_name, "pos": pos, "game": game_key, "team": team, "proj_recy": proj_recy, "s_recy": s_recy, "mult": float(mults["receiving_yards"])})
 
-        for stat_label, sims, proj, thresholds in stat_checks:
+        for stat_label, sims, ssn_avg, proj, thresholds, d_mult in stat_checks:
             for t in thresholds:
                 hit_pct = float(np.mean(sims >= (t - 0.01))) * 100.0
+                ev_edge = ((proj - t) / max(1.0, t)) * 100.0 + ((d_mult - 1.0) * 40.0)
                 candidates.append({
                     "game": game_key,
                     "player": player_name,
@@ -785,13 +960,15 @@ def _collect_slate_legs(week_num, hide_injured=True):
                     "leg": f"{stat_label} {t}+",
                     "proj": proj,
                     "hit_pct": hit_pct,
+                    "ev_edge": ev_edge,
+                    "def_mult": d_mult,
+                    "proven_all_def": proven_all_def,
                     "inj_note": " (Q)" if "Questionable" in inj_status else ""
                 })
 
-        # Also include Anytime TD & 2+ TD legs for skill players
         if pos in ["RB", "WR", "TE"]:
             td_prob, multi_td_prob, exp_tds, _ = calc_anytime_td(p_df, team, opp_team)
-            if td_prob >= 45.0:
+            if td_prob >= 46.0:
                 candidates.append({
                     "game": game_key,
                     "player": player_name,
@@ -801,9 +978,12 @@ def _collect_slate_legs(week_num, hide_injured=True):
                     "leg": "Anytime TD (1+)",
                     "proj": exp_tds,
                     "hit_pct": td_prob,
+                    "ev_edge": (td_prob - 45.0),
+                    "def_mult": float(mults["receiving_yards"]),
+                    "proven_all_def": proven_all_def,
                     "inj_note": " (Q)" if "Questionable" in inj_status else ""
                 })
-            if multi_td_prob >= 13.0:
+            if multi_td_prob >= 14.0:
                 candidates.append({
                     "game": game_key,
                     "player": player_name,
@@ -813,129 +993,177 @@ def _collect_slate_legs(week_num, hide_injured=True):
                     "leg": "2+ Touchdowns",
                     "proj": exp_tds,
                     "hit_pct": multi_td_prob,
+                    "ev_edge": (multi_td_prob - 12.0) * 1.5,
+                    "def_mult": float(mults["receiving_yards"]),
+                    "proven_all_def": proven_all_def,
                     "inj_note": " (Q)" if "Questionable" in inj_status else ""
                 })
 
-    return candidates
+    correlated_stacks = []
+    for tm, qb_info in team_qbs.items():
+        if tm not in team_wrs:
+            continue
+        top_wr = sorted(team_wrs[tm], key=lambda x: x["proj_recy"], reverse=True)[0]
+        qb_t = max([m for m in MILESTONES["QB_PY"] if np.mean(qb_info["s_py"] >= m) >= 0.65] or [175])
+        wr_t = max([m for m in MILESTONES["REC_YDS"] if np.mean(top_wr["s_recy"] >= m) >= 0.62] or [25])
+        qb_hit = float(np.mean(qb_info["s_py"] >= qb_t)) * 100.0
+        wr_hit = float(np.mean(top_wr["s_recy"] >= wr_t)) * 100.0
+        joint_corr_prob = min(92.0, (qb_hit / 100.0) * (wr_hit / 100.0) * 1.12 * 100.0)
+        correlated_stacks.append({
+            "game": qb_info["game"],
+            "team": tm,
+            "qb_leg": {"game": qb_info["game"], "player": qb_info["player"], "team": tm, "pos": "QB", "leg": f"Pass Yds {qb_t}+", "proj": qb_info["proj_py"], "hit_pct": qb_hit, "ev_edge": (qb_info["mult"] - 1.0) * 100, "inj_note": ""},
+            "wr_leg": {"game": top_wr["game"], "player": top_wr["player"], "team": tm, "pos": top_wr["pos"], "leg": f"Rec Yds {wr_t}+", "proj": top_wr["proj_recy"], "hit_pct": wr_hit, "ev_edge": (top_wr["mult"] - 1.0) * 100, "inj_note": ""},
+            "joint_prob": joint_corr_prob,
+            "def_mult": (qb_info["mult"] + top_wr["mult"]) / 2.0
+        })
 
-def _format_ticket_table(legs, title, subtitle):
+    return candidates, correlated_stacks
+
+
+def _format_ticket_table(legs, title, tag_note, corr_boost=1.0):
     if not legs:
-        return f"#### {title}\n*Not enough qualifying legs found for this filter.*\n"
+        return f"#### {title}\n*Not enough qualifying legs found for this slate.*\n"
 
-    combined_prob = 1.0
+    raw_prob = 1.0
     rows = []
     for idx, lg in enumerate(legs, 1):
-        combined_prob *= (lg["hit_pct"] / 100.0)
+        raw_prob *= (lg["hit_pct"] / 100.0)
+        ev_str = f"+{lg['ev_edge']:.1f}%" if lg.get("ev_edge", 0) > 0 else f"{lg.get('ev_edge', 0):.1f}%"
         rows.append({
             "Leg": f"#{idx}",
             "Game": lg["game"],
-            "Player": f"**{lg['player']}{lg['inj_note']}** ({lg['team']} - {lg['pos']})",
+            "Player": f"**{lg['player']}{lg.get('inj_note', '')}** ({lg['team']} - {lg['pos']})",
             "Prop / Alt-Line": f"**{lg['leg']}**",
-            "Model Proj": f"{lg['proj']:.1f}" if "TD" not in lg["leg"] else f"{lg['proj']:.2f} TDs",
-            "Hit %": f"**{lg['hit_pct']:.1f}%**"
+            "Proj": f"{lg['proj']:.1f}" if "TD" not in lg["leg"] else f"{lg['proj']:.2f} TDs",
+            "+EV Edge": ev_str,
+            "Sim Hit %": f"**{lg['hit_pct']:.1f}%**"
         })
 
-    est_american = ""
-    if 0.005 < combined_prob < 0.99:
-        dec_odds = 1.0 / combined_prob
+    adj_prob = min(0.95, raw_prob * corr_boost)
+    odds_str = ""
+    if 0.002 < adj_prob < 0.98:
+        dec_odds = 1.0 / adj_prob
         am_odds = int(round((dec_odds - 1) * 100)) if dec_odds >= 2.0 else int(round(-100 / (dec_odds - 1)))
         sign = "+" if am_odds > 0 else ""
-        est_american = f" | Fair Parlay Odds: **{sign}{am_odds}**"
+        odds_str = f" | Est. Fair Odds: **{sign}{am_odds}**"
 
-    md = f"#### {title}\n*{subtitle} — Combined Sim Hit Rate: **{combined_prob * 100:.1f}%**{est_american}*\n\n"
+    md = f"#### {title}\n*{tag_note} — Combined Hit Rate: **{adj_prob * 100:.1f}%**{odds_str}*\n\n"
     md += pd.DataFrame(rows).to_markdown(index=False) + "\n\n"
     return md
 
+
 def build_parlay_slips_board(week_num, sgp_game_filter="All Games", hide_injured=True):
     week_num = int(week_num)
-    candidates = _collect_slate_legs(week_num, hide_injured)
+    candidates, corr_stacks = _collect_slate_legs(week_num, hide_injured)
     if not candidates:
         return f"### No active player matchups found to build parlay slips for Week {week_num}."
 
     df_c = pd.DataFrame(candidates)
+    if sgp_game_filter and sgp_game_filter != "All Games":
+        df_filtered = df_c[df_c["game"] == sgp_game_filter]
+        if not df_filtered.empty:
+            df_c = df_filtered
 
-    # 1. CROSS-GAME SAFE TICKET (Top 5 legs from 5 DIFFERENT games, hit_pct >= 74%)
-    safe_pool = df_c[df_c["hit_pct"] >= 74.0].sort_values("hit_pct", ascending=False)
-    cross_safe_legs = []
-    used_games_safe = set()
-    for _, row in safe_pool.iterrows():
-        if row["game"] not in used_games_safe:
-            cross_safe_legs.append(row.to_dict())
-            used_games_safe.add(row["game"])
-        if len(cross_safe_legs) == 5:
-            break
+    out_md = f"## 🎟️ Week {week_num} Tiered Parlay Slips (Correlated + Plus-EV Engine)\n\n"
 
-    # 2. CROSS-GAME LONGSHOT TICKET (Top 4 high-upside legs from 4 DIFFERENT games, hit_pct between 22% and 42%)
-    long_pool = df_c[(df_c["hit_pct"] >= 22.0) & (df_c["hit_pct"] <= 42.0)].sort_values("hit_pct", ascending=False)
-    cross_long_legs = []
-    used_games_long = set()
-    for _, row in long_pool.iterrows():
-        if row["game"] not in used_games_long:
-            cross_long_legs.append(row.to_dict())
-            used_games_long.add(row["game"])
-        if len(cross_long_legs) == 4:
-            break
+    # TIER 1: SMART MONEY SLIPS (3-4 Slips, 3 Legs Each, High Floor, Low Payout)
+    out_md += "### 💵 TIER 1: SMART MONEY SLIPS (3–4 Reliable 3-Leg Base Builders)\n"
+    smart_pool = df_c[(df_c["hit_pct"] >= 76.0) & (df_c["ev_edge"] >= 0.0)].sort_values(["hit_pct", "ev_edge"], ascending=False)
+    used_players_smart = set()
+    smart_slips_built = 0
 
-    # 3. SAME-GAME PARLAY (SGP) SAFE & LONGSHOT SLIPS
-    game_list = [g for g in STATE["week_game_lists"].get(week_num, []) if g != "All Games"]
-    target_sgp_games = game_list[:4] if (not sgp_game_filter or sgp_game_filter == "All Games") else [sgp_game_filter]
-
-    sgp_sections = ""
-    for g_name in target_sgp_games:
-        g_df = df_c[df_c["game"] == g_name]
-        if g_df.empty:
-            continue
-
-        # Safe SGP: up to 4 distinct players in this game with highest hit % (>= 70%)
-        sgp_safe_pool = g_df[g_df["hit_pct"] >= 70.0].sort_values("hit_pct", ascending=False)
-        sgp_safe = []
-        used_p_safe = set()
-        for _, r in sgp_safe_pool.iterrows():
-            if r["player"] not in used_p_safe:
-                sgp_safe.append(r.to_dict())
-                used_p_safe.add(r["player"])
-            if len(sgp_safe) == 4:
+    for slip_idx in range(1, 5):
+        slip_legs = []
+        used_games_this_slip = set()
+        for _, r in smart_pool.iterrows():
+            if r["player"] in used_players_smart:
+                continue
+            if sgp_game_filter == "All Games" and r["game"] in used_games_this_slip:
+                continue
+            slip_legs.append(r.to_dict())
+            used_players_smart.add(r["player"])
+            used_games_this_slip.add(r["game"])
+            if len(slip_legs) == 3:
                 break
+        if len(slip_legs) == 3:
+            smart_slips_built += 1
+            out_md += _format_ticket_table(
+                slip_legs,
+                f"🛡️ Smart Money Slip #{slip_idx} (3-Leg High-Floor)",
+                "76%+ individual sim hit probability + positive matchup edge"
+            )
+    if smart_slips_built == 0:
+        out_md += "*Not enough 76%+ floor legs on this filter to build 3-leg Smart Money slips.*\n\n"
 
-        # Longshot SGP: up to 3 distinct players in this game with 20%-42% upside milestones / 2+ TDs
-        sgp_long_pool = g_df[(g_df["hit_pct"] >= 20.0) & (g_df["hit_pct"] <= 42.0)].sort_values("hit_pct", ascending=False)
-        sgp_long = []
-        used_p_long = set()
-        for _, r in sgp_long_pool.iterrows():
-            if r["player"] not in used_p_long:
-                sgp_long.append(r.to_dict())
-                used_p_long.add(r["player"])
-            if len(sgp_long) == 3:
+    out_md += "---\n"
+
+    # TIER 2: MID TIER PARLAYS (Correlation + Calculated +EV Risks)
+    out_md += "### ⚡ TIER 2: MID TIER PARLAYS (QB–WR Correlation + Calculated +EV Risks)\n"
+    stacks_sorted = sorted(corr_stacks, key=lambda x: x["def_mult"], reverse=True)
+    if sgp_game_filter and sgp_game_filter != "All Games":
+        stacks_sorted = [s for s in stacks_sorted if s["game"] == sgp_game_filter]
+
+    mid_plus_ev_pool = df_c[(df_c["hit_pct"] >= 54.0) & (df_c["hit_pct"] <= 74.0) & (df_c["ev_edge"] >= 5.0)].sort_values("ev_edge", ascending=False)
+
+    mid_built = 0
+    for m_idx, st in enumerate(stacks_sorted[:2], 1):
+        mid_legs = [st["qb_leg"], st["wr_leg"]]
+        used_p = {st["qb_leg"]["player"], st["wr_leg"]["player"]}
+        for _, r in mid_plus_ev_pool.iterrows():
+            if r["player"] in used_p:
+                continue
+            if sgp_game_filter == "All Games" and r["game"] == st["game"]:
+                continue
+            mid_legs.append(r.to_dict())
+            used_p.add(r["player"])
+            if len(mid_legs) == 4:
                 break
+        if len(mid_legs) >= 3:
+            mid_built += 1
+            out_md += _format_ticket_table(
+                mid_legs,
+                f"🔗 Mid-Tier Correlated Stack #{m_idx} ({st['team']} QB+WR + +EV Legs)",
+                "Positive QB–WR yardage correlation paired with +EV matchup edges",
+                corr_boost=1.12
+            )
+    if mid_built == 0:
+        out_md += "*No qualifying correlated QB–WR stacks found for this filter.*\n\n"
 
-        sgp_sections += f"### 🏟️ Same-Game Parlay (SGP) Slips: {g_name}\n"
-        sgp_sections += _format_ticket_table(
-            sgp_safe,
-            f"🛡️ {g_name} — Safe SGP Ticket (4 Legs)",
-            "Highest-probability alt-line floors across different players in this matchup"
-        )
-        sgp_sections += _format_ticket_table(
-            sgp_long,
-            f"🚀 {g_name} — Longshot SGP Ticket (3 Legs)",
-            "High-upside ceiling milestones & multi-TD legs in this matchup"
-        )
-        sgp_sections += "---\n"
+    out_md += "---\n"
 
-    out_md = f"## 🎟️ Live ESPN 2026 Week {week_num} Automated Parlay Ticket Slips\n"
-    out_md += "*Generated from 2,500-run Monte Carlo simulations per player and Poisson TD distributions.*\n\n"
-    out_md += "### 🌐 Cross-Game Parlay Tickets (Separate Games)\n"
-    out_md += _format_ticket_table(
-        cross_safe_legs,
-        "🛡️ Cross-Game SAFE Ticket Slip (5 Separate Games)",
-        "1 lock per game (74%+ individual sim hit probability)"
+    # TIER 3: LOTTO TIER PARLAY (Crazy Money — Defense-Proof Ceiling Reach)
+    out_md += "### 🚀 TIER 3: LOTTO TIER PARLAYS (High-Variance Ceiling Reach — Weak & Strong Defense Proven)\n"
+    lotto_pool = df_c[(df_c["hit_pct"] >= 18.0) & (df_c["hit_pct"] <= 40.0)].sort_values(
+        ["proven_all_def", "ev_edge", "hit_pct"], ascending=[False, False, False]
     )
-    out_md += _format_ticket_table(
-        cross_long_legs,
-        "🚀 Cross-Game LONGSHOT Ticket Slip (4 Separate Games)",
-        "1 high-upside ceiling / 2+ TD leg per game (22%–42% individual hit probability)"
-    )
-    out_md += "---\n" + sgp_sections
+
+    used_players_lotto = set()
+    for l_idx in range(1, 3):
+        lotto_legs = []
+        used_games_lotto = set()
+        for _, r in lotto_pool.iterrows():
+            if r["player"] in used_players_lotto:
+                continue
+            if sgp_game_filter == "All Games" and r["game"] in used_games_lotto:
+                continue
+            leg_dict = r.to_dict()
+            if leg_dict.get("proven_all_def"):
+                leg_dict["leg"] = f"{leg_dict['leg']} [All-Def Proven]"
+            lotto_legs.append(leg_dict)
+            used_players_lotto.add(r["player"])
+            used_games_lotto.add(r["game"])
+            if len(lotto_legs) == 4:
+                break
+        if len(lotto_legs) >= 3:
+            out_md += _format_ticket_table(
+                lotto_legs,
+                f"🎰 Lotto Tier Ticket #{l_idx} (4-Leg Ceiling Longshot)",
+                "Targets players who spike against both weak & strong defenses (18%–40% reach legs)"
+            )
+
     return out_md
+
 
 # ==========================================
 # 5. POSITION SIMULATION RUNNERS
@@ -1002,6 +1230,7 @@ def run_qb_sim(player_name, week_num, opp_val, unlock_opp, txt_py, txt_att, txt_
     }, f"{player_name} ({team}) vs {opp_team} (2026 Week {week_num})")
     return md, fig
 
+
 def run_rb_sim(player_name, week_num, opp_val, unlock_opp, txt_ry, txt_recy, txt_car):
     is_out, inj_status = get_injury_status(player_name, week_num)
     override = opp_val if unlock_opp else None
@@ -1059,6 +1288,7 @@ def run_rb_sim(player_name, week_num, opp_val, unlock_opp, txt_ry, txt_recy, txt
     }, f"{player_name} ({team}) vs {opp_team} (2026 Week {week_num})")
     return md, fig
 
+
 def run_pass_catcher_sim(player_name, pos, week_num, opp_val, unlock_opp, txt_recy, txt_rec):
     is_out, inj_status = get_injury_status(player_name, week_num)
     override = opp_val if unlock_opp else None
@@ -1112,6 +1342,7 @@ def run_pass_catcher_sim(player_name, pos, week_num, opp_val, unlock_opp, txt_re
     }, f"{player_name} ({team}) vs {opp_team} (2026 Week {week_num})")
     return md, fig
 
+
 def refresh_all_rosters(week_num, hide_injured, td_sort_mode="Anytime TD % (1+)"):
     qbs = get_players_by_pos("QB", week_num, hide_injured)
     rbs = get_players_by_pos("RB", week_num, hide_injured)
@@ -1128,6 +1359,9 @@ def refresh_all_rosters(week_num, hide_injured, td_sort_mode="Anytime TD % (1+)"
     wr_opp, wr_g = build_input_guide(wr_val, "WR", week_num)
     te_opp, te_g = build_input_guide(te_val, "TE", week_num)
 
+    rec_choices, rec_val, venue_auto = _get_receivers_dropdown_data(qb_val, week_num, hide_injured)
+    corr_init_md = run_qb_wr_correlation(qb_val, rec_val, week_num, venue_auto, 250)
+
     game_labels = STATE["week_game_lists"].get(int(week_num), ["All Games"])
     td_board_md = build_anytime_td_board(week_num, "All Games", hide_injured, td_sort_mode)
     parlay_slips_md = build_parlay_slips_board(week_num, "All Games", hide_injured)
@@ -1138,16 +1372,20 @@ def refresh_all_rosters(week_num, hide_injured, td_sort_mode="Anytime TD % (1+)"
         gr.Dropdown(choices=wrs, value=wr_val), wr_opp, wr_g,
         gr.Dropdown(choices=tes, value=te_val), te_opp, te_g,
         gr.Dropdown(choices=game_labels, value="All Games"), td_board_md,
-        gr.Dropdown(choices=game_labels, value="All Games"), parlay_slips_md
+        gr.Dropdown(choices=game_labels, value="All Games"), parlay_slips_md,
+        gr.Dropdown(choices=qbs, value=qb_val), gr.Dropdown(choices=rec_choices, value=rec_val), venue_auto, corr_init_md
     )
+
 
 def sync_live_espn_now(week_num, hide_injured, td_sort_mode):
     global STATE
     STATE = load_all_live_data()
     return refresh_all_rosters(week_num, hide_injured, td_sort_mode)
 
+
 def toggle_opp_lock(unlock):
     return gr.Dropdown(interactive=unlock)
+
 
 # ==========================================
 # 6. GRADIO UI LAYOUT (NFL_PREDI)
@@ -1158,35 +1396,73 @@ WR_CHOICES = get_players_by_pos("WR", DEFAULT_WEEK, True)
 TE_CHOICES = get_players_by_pos("TE", DEFAULT_WEEK, True)
 INIT_GAMES = STATE["week_game_lists"].get(DEFAULT_WEEK, ["All Games"])
 
-init_qb_opp, init_qb_guide = build_input_guide(QB_CHOICES[0][1], "QB", DEFAULT_WEEK)
-init_rb_opp, init_rb_guide = build_input_guide(RB_CHOICES[0][1], "RB", DEFAULT_WEEK)
-init_wr_opp, init_wr_guide = build_input_guide(WR_CHOICES[0][1], "WR", DEFAULT_WEEK)
-init_te_opp, init_te_guide = build_input_guide(TE_CHOICES[0][1], "TE", DEFAULT_WEEK)
+init_qb_val = QB_CHOICES[0][1] if QB_CHOICES else None
+init_rb_val = RB_CHOICES[0][1] if RB_CHOICES else None
+init_wr_val = WR_CHOICES[0][1] if WR_CHOICES else None
+init_te_val = TE_CHOICES[0][1] if TE_CHOICES else None
+
+init_qb_opp, init_qb_guide = build_input_guide(init_qb_val, "QB", DEFAULT_WEEK)
+init_rb_opp, init_rb_guide = build_input_guide(init_rb_val, "RB", DEFAULT_WEEK)
+init_wr_opp, init_wr_guide = build_input_guide(init_wr_val, "WR", DEFAULT_WEEK)
+init_te_opp, init_te_guide = build_input_guide(init_te_val, "TE", DEFAULT_WEEK)
 init_td_board = build_anytime_td_board(DEFAULT_WEEK, "All Games", True, "Anytime TD % (1+)")
 init_parlay_slips = build_parlay_slips_board(DEFAULT_WEEK, "All Games", True)
 
+init_corr_rec_choices, init_corr_rec_val, init_corr_venue = _get_receivers_dropdown_data(init_qb_val, DEFAULT_WEEK, True)
+init_corr_md = run_qb_wr_correlation(init_qb_val, init_corr_rec_val, DEFAULT_WEEK, init_corr_venue, 250)
+
 with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
     with gr.Row():
-        gr.Markdown(f"# 🏈 NFL_PREDI — Live ESPN 2026–27 Player Prop & Parlay Simulator")
+        gr.Markdown("# 🏈 NFL_PREDI — Live ESPN 2026–27 Player Prop & Parlay Simulator")
         week_selector = gr.Dropdown(choices=AVAILABLE_WEEKS, value=DEFAULT_WEEK, label="Active NFL Week (ESPN Live)", scale=1)
         hide_inj_chk = gr.Checkbox(label="Hide Injured / Out Players (ESPN Live + Full IR)", value=True)
         sync_btn = gr.Button("🔄 Sync Live ESPN Stats", variant="secondary", scale=1)
 
     with gr.Tabs():
-        # --- PARLAY TICKET SLIPS TAB (NEW) ---
+        # --- 3-TIER PARLAY TICKET SLIPS TAB ---
         with gr.Tab("🎟️ Parlay Ticket Slips"):
             with gr.Row():
                 sgp_game_filter = gr.Dropdown(
                     choices=INIT_GAMES,
                     value="All Games",
-                    label="Filter Same-Game Parlay (SGP) Matchup (Cross-Game Slips Always Show Full Slate)"
+                    label="Filter Matchup (All Games = Full Slate Smart Money, Mid-Tier Correlated & Lotto Slips)"
                 )
                 regen_slips_btn = gr.Button("🎲 Regenerate / Refresh Ticket Slips", variant="primary")
             parlay_slips_out = gr.Markdown(init_parlay_slips)
             sgp_game_filter.change(build_parlay_slips_board, [week_selector, sgp_game_filter, hide_inj_chk], parlay_slips_out)
             regen_slips_btn.click(build_parlay_slips_board, [week_selector, sgp_game_filter, hide_inj_chk], parlay_slips_out)
 
-        # --- ANYTIME & 2+ TD BOARD TAB (UPGRADED) ---
+        # --- QB-WR VENUE CORRELATION TAB ---
+        with gr.Tab("🔗 QB-WR Venue Correlation"):
+            gr.Markdown("### Last 4 Home / Away Games Split & Conditional Receiving Yardage Ladder")
+            with gr.Row():
+                corr_qb = gr.Dropdown(QB_CHOICES, label="Select QB", value=init_qb_val)
+                corr_wr = gr.Dropdown(choices=init_corr_rec_choices, value=init_corr_rec_val, label="Select Key WR / TE (Same Team)", interactive=True)
+                corr_venue = gr.Radio(
+                    choices=["Home (Last 4 Home Games)", "Away (Last 4 Away Games)"],
+                    value=init_corr_venue,
+                    label="Game Location Split (Auto-Detects Week Schedule)"
+                )
+            with gr.Row():
+                corr_qb_thresh = gr.Slider(
+                    minimum=175, maximum=375, step=25, value=250,
+                    label="If QB Throws For At Least (Passing Yards):"
+                )
+                corr_btn = gr.Button("Analyze QB–WR Venue Correlation", variant="primary")
+            corr_out_md = gr.Markdown(init_corr_md)
+
+            corr_qb.change(
+                fn=get_team_receivers_for_qb,
+                inputs=[corr_qb, week_selector, hide_inj_chk],
+                outputs=[corr_wr, corr_venue]
+            )
+            corr_btn.click(
+                fn=run_qb_wr_correlation,
+                inputs=[corr_qb, corr_wr, week_selector, corr_venue, corr_qb_thresh],
+                outputs=corr_out_md
+            )
+
+        # --- ANYTIME & 2+ TD BOARD TAB ---
         with gr.Tab("🔥 Anytime & 2+ TD % Board"):
             with gr.Row():
                 td_game_filter = gr.Dropdown(choices=INIT_GAMES, value="All Games", label="Filter by Game Matchup (Selected Week)")
@@ -1202,7 +1478,7 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
         # --- QB TAB ---
         with gr.Tab("NFL: QB"):
             with gr.Row():
-                qb_p = gr.Dropdown(QB_CHOICES, label="Select QB (Live ESPN Roster & Depth Chart)", value=QB_CHOICES[0][1])
+                qb_p = gr.Dropdown(QB_CHOICES, label="Select QB (Live ESPN Roster & Depth Chart)", value=init_qb_val)
                 qb_opp = gr.Dropdown(STATE["DEF_TEAMS"], label="Scheduled Opponent Defense (Locked)", value=init_qb_opp, interactive=False, allow_custom_value=True)
                 qb_unlock = gr.Checkbox(label="Unlock Opponent", value=False)
             qb_guide_md = gr.Markdown(init_qb_guide)
@@ -1222,7 +1498,7 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
         # --- RB TAB ---
         with gr.Tab("NFL: RB"):
             with gr.Row():
-                rb_p = gr.Dropdown(RB_CHOICES, label="Select RB (Player & Team)", value=RB_CHOICES[0][1])
+                rb_p = gr.Dropdown(RB_CHOICES, label="Select RB (Player & Team)", value=init_rb_val)
                 rb_opp = gr.Dropdown(STATE["DEF_TEAMS"], label="Scheduled Opponent Defense (Locked)", value=init_rb_opp, interactive=False, allow_custom_value=True)
                 rb_unlock = gr.Checkbox(label="Unlock Opponent", value=False)
             rb_guide_md = gr.Markdown(init_rb_guide)
@@ -1241,7 +1517,7 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
         # --- WR TAB ---
         with gr.Tab("NFL: WR"):
             with gr.Row():
-                wr_p = gr.Dropdown(WR_CHOICES, label="Select WR (Player & Team)", value=WR_CHOICES[0][1])
+                wr_p = gr.Dropdown(WR_CHOICES, label="Select WR (Player & Team)", value=init_wr_val)
                 wr_opp = gr.Dropdown(STATE["DEF_TEAMS"], label="Scheduled Opponent Defense (Locked)", value=init_wr_opp, interactive=False, allow_custom_value=True)
                 wr_unlock = gr.Checkbox(label="Unlock Opponent", value=False)
             wr_guide_md = gr.Markdown(init_wr_guide)
@@ -1259,7 +1535,7 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
         # --- TE TAB ---
         with gr.Tab("NFL: TE"):
             with gr.Row():
-                te_p = gr.Dropdown(TE_CHOICES, label="Select TE (Player & Team)", value=TE_CHOICES[0][1])
+                te_p = gr.Dropdown(TE_CHOICES, label="Select TE (Player & Team)", value=init_te_val)
                 te_opp = gr.Dropdown(STATE["DEF_TEAMS"], label="Scheduled Opponent Defense (Locked)", value=init_te_opp, interactive=False, allow_custom_value=True)
                 te_unlock = gr.Checkbox(label="Unlock Opponent", value=False)
             te_guide_md = gr.Markdown(init_te_guide)
@@ -1280,13 +1556,12 @@ with gr.Blocks(theme=gr.themes.Soft(), title="NFL_PREDI") as demo:
         wr_p, wr_opp, wr_guide_md,
         te_p, te_opp, te_guide_md,
         td_game_filter, td_board_out,
-        sgp_game_filter, parlay_slips_out
+        sgp_game_filter, parlay_slips_out,
+        corr_qb, corr_wr, corr_venue, corr_out_md
     ]
     week_selector.change(refresh_all_rosters, [week_selector, hide_inj_chk, td_sort_radio], all_roster_outputs)
     hide_inj_chk.change(refresh_all_rosters, [week_selector, hide_inj_chk, td_sort_radio], all_roster_outputs)
     sync_btn.click(sync_live_espn_now, [week_selector, hide_inj_chk, td_sort_radio], all_roster_outputs)
-
-import os
 
 if __name__ == "__main__":
     if os.name == "nt":
